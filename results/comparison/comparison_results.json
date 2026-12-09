@@ -1,0 +1,306 @@
+{
+    "baseline_checkpoint": "results/baseline_paper_5/final_checkpoint.pt",
+    "finetuned_checkpoint": "results/adversarial_finetune/adv_finetuned_eps0.005_iters10.pt",
+    "baseline": {
+        "name": "clean_baseline",
+        "clean": {
+            "overall_accuracy": 0.9621392926882187,
+            "average_accuracy": 0.9044504441649345,
+            "kappa": 0.9568160624581947,
+            "per_class_accuracy": [
+                0.8048780487804879,
+                0.9929961089494164,
+                0.8755020080321285,
+                0.9624413145539906,
+                0.9700460829493087,
+                0.9939117199391172,
+                1.0,
+                0.9953488372093023,
+                0.16666666666666666,
+                0.9450800915331807,
+                0.9692168401991852,
+                0.975609756097561,
+                0.9945652173913043,
+                0.992091388400703,
+                0.8328530259365994,
+                1.0
+            ],
+            "ece": 0.017260559918397297
+        },
+        "noise": [
+            {
+                "sigma": 0.001,
+                "overall_accuracy": 0.9620308092861792,
+                "accuracy_drop": 0.00010848340203950535,
+                "ece": 0.017606786316647458,
+                "spectral_distortion": {
+                    "l2": 0.07069970646702024,
+                    "linf": 0.003850815441230218,
+                    "sam_radians": 0.0022204255471748513
+                }
+            },
+            {
+                "sigma": 0.005,
+                "overall_accuracy": 0.9623562594922976,
+                "accuracy_drop": -0.00021696680407889968,
+                "ece": 0.01702282227936265,
+                "spectral_distortion": {
+                    "l2": 0.3534596584595262,
+                    "linf": 0.019252459917288512,
+                    "sam_radians": 0.011100606326226862
+                }
+            },
+            {
+                "sigma": 0.01,
+                "overall_accuracy": 0.9570405727923628,
+                "accuracy_drop": 0.005098719895855974,
+                "ece": 0.018966927924786534,
+                "spectral_distortion": {
+                    "l2": 0.7067895029611769,
+                    "linf": 0.038494054621902245,
+                    "sam_radians": 0.022193363869314177
+                }
+            },
+            {
+                "sigma": 0.05,
+                "overall_accuracy": 0.5488175309177696,
+                "accuracy_drop": 0.4133217617704491,
+                "ece": 0.27029969235674034,
+                "spectral_distortion": {
+                    "l2": 3.512251706015919,
+                    "linf": 0.19162769778349165,
+                    "sam_radians": 0.10965691603707275
+                }
+            },
+            {
+                "sigma": 0.1,
+                "overall_accuracy": 0.2918203514862226,
+                "accuracy_drop": 0.6703189412019961,
+                "ece": 0.5346768438786973,
+                "spectral_distortion": {
+                    "l2": 6.942822678663495,
+                    "linf": 0.3785210494565385,
+                    "sam_radians": 0.21353817918375007
+                }
+            }
+        ],
+        "fgsm": [
+            {
+                "eps": 0.001,
+                "robust_accuracy": 0.8622260794098503,
+                "attack_success_rate": 0.10384485285827039,
+                "spectral_distortion": {
+                    "l2": 0.07070652102370403,
+                    "linf": 0.0010000140433630662,
+                    "sam_radians": 0.002224291344915728
+                }
+            },
+            {
+                "eps": 0.005,
+                "robust_accuracy": 0.346604469516164,
+                "attack_success_rate": 0.6397564550682151,
+                "spectral_distortion": {
+                    "l2": 0.3535085750204645,
+                    "linf": 0.005000024945176556,
+                    "sam_radians": 0.01112167038946724
+                }
+            },
+            {
+                "eps": 0.01,
+                "robust_accuracy": 0.1810587980039054,
+                "attack_success_rate": 0.8118164392828955,
+                "spectral_distortion": {
+                    "l2": 0.706942148183826,
+                    "linf": 0.010000020259122914,
+                    "sam_radians": 0.022235062899813703
+                }
+            }
+        ],
+        "pgd": [
+            {
+                "eps": 0.001,
+                "num_iterations": 20,
+                "robust_accuracy": 0.8547407246691257,
+                "attack_success_rate": 0.11162476040139813,
+                "spectral_distortion": {
+                    "l2": 0.06958371107716702,
+                    "linf": 0.0010000138625864139,
+                    "sam_radians": 0.0021900729380347856
+                }
+            },
+            {
+                "eps": 0.005,
+                "num_iterations": 20,
+                "robust_accuracy": 0.21284443480147539,
+                "attack_success_rate": 0.7787800202954109,
+                "spectral_distortion": {
+                    "l2": 0.331452959486682,
+                    "linf": 0.005000024880613466,
+                    "sam_radians": 0.010441283270897444
+                }
+            },
+            {
+                "eps": 0.01,
+                "num_iterations": 20,
+                "robust_accuracy": 0.05467563462790193,
+                "attack_success_rate": 0.9431728492501973,
+                "spectral_distortion": {
+                    "l2": 0.6306138642945777,
+                    "linf": 0.01000002025589476,
+                    "sam_radians": 0.019860839185529295
+                }
+            }
+        ]
+    },
+    "finetuned": {
+        "name": "adversarially_finetuned",
+        "clean": {
+            "overall_accuracy": 0.9655022781514428,
+            "average_accuracy": 0.908776404228031,
+            "kappa": 0.9606290896948705,
+            "per_class_accuracy": [
+                0.7560975609756098,
+                0.9175097276264591,
+                0.9973226238286479,
+                0.9530516431924883,
+                0.9723502304147466,
+                1.0,
+                1.0,
+                1.0,
+                0.16666666666666666,
+                0.9519450800915332,
+                0.974649162516976,
+                0.9587242026266416,
+                1.0,
+                0.9929701230228472,
+                0.899135446685879,
+                1.0
+            ],
+            "ece": 0.011002006401633336
+        },
+        "noise": [
+            {
+                "sigma": 0.001,
+                "overall_accuracy": 0.9653937947494033,
+                "accuracy_drop": 0.00010848340203950535,
+                "ece": 0.01085719860238274,
+                "spectral_distortion": {
+                    "l2": 0.07069970646702024,
+                    "linf": 0.003850815441230218,
+                    "sam_radians": 0.0022204255471748513
+                }
+            },
+            {
+                "sigma": 0.005,
+                "overall_accuracy": 0.9648513777392059,
+                "accuracy_drop": 0.0006509004122369211,
+                "ece": 0.011281202718806277,
+                "spectral_distortion": {
+                    "l2": 0.3534596584595262,
+                    "linf": 0.019252459917288512,
+                    "sam_radians": 0.011100606326226862
+                }
+            },
+            {
+                "sigma": 0.01,
+                "overall_accuracy": 0.9633326101106531,
+                "accuracy_drop": 0.002169668040789774,
+                "ece": 0.01202084051991104,
+                "spectral_distortion": {
+                    "l2": 0.7067895029611769,
+                    "linf": 0.038494054621902245,
+                    "sam_radians": 0.022193363869314177
+                }
+            },
+            {
+                "sigma": 0.05,
+                "overall_accuracy": 0.702104577999566,
+                "accuracy_drop": 0.2633977001518768,
+                "ece": 0.07181476880762916,
+                "spectral_distortion": {
+                    "l2": 3.512251706015919,
+                    "linf": 0.19162769778349165,
+                    "sam_radians": 0.10965691603707275
+                }
+            },
+            {
+                "sigma": 0.1,
+                "overall_accuracy": 0.26860490344977217,
+                "accuracy_drop": 0.6968973747016707,
+                "ece": 0.5364620322262575,
+                "spectral_distortion": {
+                    "l2": 6.942822678663495,
+                    "linf": 0.3785210494565385,
+                    "sam_radians": 0.21353817918375007
+                }
+            }
+        ],
+        "fgsm": [
+            {
+                "eps": 0.001,
+                "robust_accuracy": 0.9440225645476242,
+                "attack_success_rate": 0.022247191011235956,
+                "spectral_distortion": {
+                    "l2": 0.07070685987662607,
+                    "linf": 0.0010000138787271864,
+                    "sam_radians": 0.0022127126229352333
+                }
+            },
+            {
+                "eps": 0.005,
+                "robust_accuracy": 0.7628552831416793,
+                "attack_success_rate": 0.2098876404494382,
+                "spectral_distortion": {
+                    "l2": 0.35351307253697095,
+                    "linf": 0.005000024937913209,
+                    "sam_radians": 0.011065721771707258
+                }
+            },
+            {
+                "eps": 0.01,
+                "robust_accuracy": 0.4229767845519635,
+                "attack_success_rate": 0.5619101123595506,
+                "spectral_distortion": {
+                    "l2": 0.7069566291167789,
+                    "linf": 0.01000002026235107,
+                    "sam_radians": 0.02212360516461694
+                }
+            }
+        ],
+        "pgd": [
+            {
+                "eps": 0.001,
+                "num_iterations": 20,
+                "robust_accuracy": 0.9436971143415057,
+                "attack_success_rate": 0.022584269662921347,
+                "spectral_distortion": {
+                    "l2": 0.07026585799672574,
+                    "linf": 0.0010000138141640965,
+                    "sam_radians": 0.002199161680337797
+                }
+            },
+            {
+                "eps": 0.005,
+                "num_iterations": 20,
+                "robust_accuracy": 0.7227164243870687,
+                "attack_success_rate": 0.2514606741573034,
+                "spectral_distortion": {
+                    "l2": 0.3424750569581572,
+                    "linf": 0.005000024920965398,
+                    "sam_radians": 0.010709436926700214
+                }
+            },
+            {
+                "eps": 0.01,
+                "num_iterations": 20,
+                "robust_accuracy": 0.26079409850292906,
+                "attack_success_rate": 0.7298876404494382,
+                "spectral_distortion": {
+                    "l2": 0.6673466191341394,
+                    "linf": 0.010000020259122914,
+                    "sam_radians": 0.020871171324257216
+                }
+            }
+        ]
+    }
+}

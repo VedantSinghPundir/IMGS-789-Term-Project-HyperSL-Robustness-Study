@@ -1,0 +1,15 @@
+# Direct dependencies inferred from the repository's Python imports.
+#
+# Exact historical versions were not recorded, so this file intentionally
+# avoids invented version pins. Original experiment logs show Python 3.11,
+# but the exact Python, CUDA, PyTorch, and package build combination remains
+# unresolved. For exact archival reproduction, export the completed
+# experiment environment separately if it is still available.
+
+numpy
+scipy
+scikit-learn
+torch
+timm
+tqdm
+pytest

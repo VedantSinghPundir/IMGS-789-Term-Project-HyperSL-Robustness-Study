@@ -1,0 +1,292 @@
+\documentclass[conference]{IEEEtran}
+
+\usepackage{newtxtext,newtxmath}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{cite}
+\usepackage{graphicx}
+\usepackage{microtype}
+\usepackage{url}
+
+\graphicspath{{figures/}}
+\newcommand{\vect}[1]{\boldsymbol{#1}}
+\hyphenation{HyperSL HyperSIGMA SpectralEarth}
+
+\makeatletter
+\def\ps@plain{%
+  \def\@oddhead{}%
+  \def\@evenhead{}%
+  \def\@oddfoot{\normalfont\hfil\thepage\hfil}%
+  \def\@evenfoot{\normalfont\hfil\thepage\hfil}}
+\makeatother
+
+\title{Evaluating and Improving the Robustness of HyperSL for Hyperspectral Image Classification}
+
+\author{\IEEEauthorblockN{Vedant Singh Pundir}
+\IEEEauthorblockA{IMGS-789, Rochester Institute of Technology}}
+
+\begin{document}
+\pagestyle{plain}
+\maketitle
+\thispagestyle{plain}
+
+\begin{abstract}
+Hyperspectral sensors differ in spectral dimensionality, wavelength coverage, and spectral resolution, which complicates the transfer of learned representations between instruments and tasks. HyperSL addresses this heterogeneity through a universal multiscale spectral tokenizer, wavelength-aware positional encoding, and masked self-supervised spectral reconstruction. The model was pretrained on more than 300 million spectral samples and demonstrated strong downstream classification and change-detection performance, but its response to measurement corruption and adversarial perturbations remained an open practical question. In this study, a pretrained HyperSL small model was fine-tuned end-to-end for Indian Pines classification using 1,031 training samples and evaluated on 9,218 test samples. The resulting classifier achieved 96.21\% overall accuracy (OA), 90.45\% average accuracy, and a Cohen's kappa of 0.9568. Independent Gaussian-noise experiments showed little degradation through $\sigma=0.01$ (95.70\% OA), followed by a decrease to 54.88\% at $\sigma=0.05$. Untargeted white-box FGSM and projected gradient descent (PGD) exposed substantial adversarial vulnerability: at $\epsilon=0.005$, FGSM and PGD-30 reduced OA to 34.66\% and 21.05\%, respectively. PGD-10 adversarial fine-tuning increased matched PGD-20 OA at the same budget from 21.28\% to 72.27\%, while clean OA changed from 96.21\% to 96.55\%. HyperSL therefore transferred effectively to the downstream classification task, but the resulting decision function remained sensitive to both large synthetic corruptions and small gradient-directed perturbations. Attack-aligned fine-tuning substantially improved robustness under the evaluated threat model without sacrificing clean classification performance.
+\end{abstract}
+
+\begin{IEEEkeywords}
+hyperspectral imaging, foundation models, HyperSL, Gaussian noise, adversarial examples, FGSM, PGD, adversarial training
+\end{IEEEkeywords}
+
+\section{Introduction}
+Hyperspectral imaging supports material discrimination in agriculture, environmental monitoring, mineral mapping, and remote sensing by recording densely sampled spectral signatures. Learning from these data remains difficult because annotated pixels are scarce and different sensors measure different wavelength ranges, band centers, and spectral resolutions. A model designed for one spectral configuration may therefore require substantial adaptation before it can process another. Foundation-model pretraining offers a way to learn transferable spectral structure from large unlabeled archives and then adapt it to data-limited downstream tasks.
+
+\subsection{Hyperspectral Foundation Models}
+Recent HSI foundation models address transfer in materially different ways. HyperSIGMA jointly learns spatial and spectral representations from the HyperGlobal-450K corpus; its sparse sampling attention and spectral enhancement module are designed to reduce redundancy while scaling to very large vision transformers \cite{wang2025hypersigma}. SpectralEarth instead assembled a globally distributed EnMAP archive and inserted a spectral adapter into established image backbones, supporting self-supervised pretraining and transfer to mapping datasets \cite{braham2025spectralearth}. These methods provide rich spatial--spectral context, but their scale, input adaptation mechanisms, and computational requirements differ.
+
+HyperSL focuses directly on heterogeneous one-dimensional spectra. It maps spectra with different band counts to a shared token space, embeds each band using its central wavelength, and pretrains a transformer by reconstructing masked spectra from more than 300 million spectral samples \cite{kong2025hypersl}. Its wavelength-aware design makes it particularly relevant to cross-sensor spectral transfer. The present study reused the architecture and pretrained weights developed by Kong \emph{et al.} and integrated them into a separate Indian Pines classification and robustness framework. The new work comprises the model wrapper, dataset pipeline, Gaussian-noise evaluation, adversarial evaluation, and adversarial fine-tuning. HyperSL pretraining was not repeated, and the experiment does not claim exact reproduction of the original paper.\footnote{The official implementation and pretrained weights were obtained from the authors' GitHub and Hugging Face repositories \cite{hyperslrepo,hyperslweights}.}
+
+\subsection{Hyperspectral Measurement Noise}
+Additive white Gaussian noise is a controlled statistical corruption model, not a complete physical model of hyperspectral acquisition. Real measurements can contain photon- and electronics-dependent variance, wavelength-dependent response, stripes, dead pixels, calibration residuals, and spatial or spectral correlation \cite{rasti2018noise}. Camera-calibrated work has further shown that models trained only on simplistic synthetic noise may generalize poorly to real noisy images and that signal-dependent and structured components matter \cite{zhang2021realistic}. Gaussian perturbation remains useful here because it supplies a reproducible sensitivity curve with a known standard deviation. The experiment was therefore interpreted as normalized-input stress testing, not a radiometrically calibrated AVIRIS noise simulation.
+
+\subsection{Adversarial Machine Learning}
+Adversarial perturbations answer a different question. FGSM uses the sign of the input gradient to increase a model's loss in one step \cite{goodfellow2015fgsm}; PGD iterates this update while projecting into a prescribed threat set and forms the inner maximization used by robust optimization \cite{madry2018pgd}. Unlike random Gaussian corruption, these perturbations depend on the model, labels, and objective. HSI classifiers have been shown to be vulnerable to adversarial examples, and prior defenses include boundary-sample augmentation, context-aware architectures, and adversarial training \cite{shi2022hsiattack,xu2021sacnet,zhang2025hsiat}. These studies motivate direct robustness testing of a pretrained hyperspectral foundation model after downstream adaptation.
+
+The experiments address two separate forms of sensitivity. Gaussian corruption measures the classifier's response to independent stochastic perturbations in normalized spectral-intensity space. FGSM and PGD instead measure worst-case local sensitivity under a specified white-box threat model. The study first establishes downstream Indian Pines performance, then evaluates both forms of sensitivity, and finally tests whether PGD-based adversarial fine-tuning improves robustness while preserving clean accuracy.
+\noindent\textbf{Code availability:} \url{https://github.com/VedantSinghPundir/IMGS-789-Term-Project-HyperSL-Robustness-Study}
+
+\section{Methods}
+\subsection{HyperSL and Downstream Classifier}
+The original HyperSL architecture contains three principal elements. First, a universal multiscale spectral tokenizer applies parallel one-dimensional convolutions with kernel sizes 5, 9, and 13 along the band dimension and fuses their outputs into 256-dimensional tokens in the small model \cite{kong2025hypersl}. Second, wavelength-aware sinusoidal positional encoding represents each token using its central wavelength rather than only its ordinal band index. Third, masked self-supervised pretraining uses a transformer encoder--decoder to reconstruct randomly hidden spectral content. The encoder thereby learns representations from partially observed spectra. Downstream classification reuses the pretrained encoder, while the reconstruction decoder is not part of the classifier.
+
+The experimental wrapper instantiated the official small classification model and loaded the pretrained spectral encoder checkpoint.\footnote{The exact pretrained file was \texttt{0\_base\_mask95\_checkpoint.pt}.} HyperSL processed the 200-band spectrum at every spatial location in a patch, after which the 256-channel features were returned to the spatial grid. The downstream head applied a $1\!\times\!1$ convolution from 256 to 64 channels, batch normalization, and GELU, followed by a $3\!\times\!3$ stride-2 convolution from 64 to 512 channels, batch normalization, GELU, and global average pooling. A 512--1024--1024--16 multilayer classifier with dropout and GELU produced the class logits. The spectral encoder, spatial convolutional block, and classifier were fine-tuned end-to-end. The two wavelength positional-encoding tensors remained fixed, and the reconstruction decoder received no gradients because classification did not invoke it.
+
+\subsection{Dataset and Preprocessing}
+Indian Pines comprised a $145\times145\times200$ corrected cube and a $145\times145$ label image with 16 foreground classes and 10,249 labeled pixels. No image bands were removed at runtime because the corrected cube already contained 200 bands. To construct the matching wavelength vector, calibration entries 104--108, 150--163, and 220 were omitted from the 220-channel AVIRIS table. The resulting 200 centers spanned 400.02--2489.11~nm and were passed as a $(B,200)$ tensor.
+
+Each band was independently min--max normalized to $[0,1]$ using all spatial pixels before splitting. A seed-42 per-class shuffle assigned the paper-aligned allocation to training and all remaining labels to testing, yielding 1,031 training and 9,218 test centers. Five-by-five patches were extracted around each center after two-pixel reflect padding, so the model input was $(B,5,5,200)$. The split was random by labeled pixel rather than spatially disjoint.
+
+Clean fine-tuning used unweighted cross-entropy and AdamW for 150 epochs with batch size 16, learning rate $10^{-4}$, and weight decay 0.05. The epoch-150 checkpoint was retained without validation-based model selection. This differs from an earlier preliminary 160/80/10,009 train/validation/test experiment preserved in the repository; only the 1,031/9,218 checkpoint was used downstream.
+
+\subsection{Gaussian Corruption}
+Let $\vect{x}\in[0,1]^{5\times5\times200}$ denote a normalized input patch, $\sigma$ the Gaussian standard deviation, and $\vect{z}$ a standard-normal tensor with the same dimensions as $\vect{x}$. The implemented corruption was
+\begin{equation}
+\tilde{\vect{x}}=\operatorname{clip}_{[0,1]}\left(\vect{x}+\sigma\vect{z}\right),
+\quad z_i\overset{\mathrm{iid}}{\sim}\mathcal{N}(0,1).
+\label{eq:gaussian}
+\end{equation}
+Here $z_i\sim\mathcal{N}(0,1)$ independently for every sample, spatial position, and spectral band. The clipping operator limits each element to the normalized range $[0,1]$. Noise was added after normalization and immediately before inference; wavelengths and labels were unchanged. The tested values were $\sigma\in\{0.001,0.005,0.01,0.05,0.1\}$. A CPU generator was reset to seed 42 for each level, making each evaluation repeatable. Both the clean fine-tuned and adversarially fine-tuned classifiers were evaluated with this procedure.
+
+\subsection{FGSM and PGD Threat Model}
+Attacks were untargeted, white-box, true-label attacks on the entire normalized $5\times5\times200$ patch. Wavelengths were supplied to the model but were not differentiated. Let $f_\theta$ denote the classification model with trainable parameters $\theta$, $y$ the ground-truth class, and $\mathcal{L}(f_\theta(\vect{x}),y)$ the cross-entropy loss. FGSM computed
+\begin{equation}
+\vect{x}_{\mathrm{FGSM}}=\operatorname{clip}_{[0,1]}
+\left(\vect{x}+\epsilon\,\operatorname{sign}
+\nabla_{\vect{x}}\mathcal{L}(f_\theta(\vect{x}),y)\right).
+\label{eq:fgsm}
+\end{equation}
+The gradient $\nabla_{\vect{x}}\mathcal{L}$ describes the local rate of loss change with respect to every input element, and the sign operation selects the direction that increases the loss under an elementwise bound. The perturbation budget $\epsilon\in\{0.001,0.005,0.01\}$ constrained the maximum absolute change: $\|\vect{\delta}\|_\infty=\max_i|\delta_i|\leq\epsilon$. The final clipping operation retained valid normalized intensities. Attack generation used evaluation mode, so dropout was disabled and batch-normalization statistics were not updated.
+
+PGD strengthened this search through repeated gradient steps. It began from $\vect{x}^{0}=\operatorname{clip}_{[0,1]}(\vect{x}+\vect{u})$, where $u_i\sim\mathcal{U}[-\epsilon,\epsilon]$ is a random initialization perturbation. At iteration $t$, the update was
+\begin{align}
+\vect{v}^{t+1}&=\vect{x}^{t}+\alpha\operatorname{sign}
+\nabla_{\vect{x}^{t}}\mathcal{L}(f_\theta(\vect{x}^{t}),y),\\
+\vect{x}^{t+1}&=\operatorname{clip}_{[0,1]}
+\left(\vect{x}+\operatorname{clip}_{[-\epsilon,\epsilon]}
+(\vect{v}^{t+1}-\vect{x})\right).
+\label{eq:pgd}
+\end{align}
+The step size $\alpha$ controls the change at each iteration, $t$ is the current iteration, and $T$ is the total number of iterations. Subtracting the original input and clipping to $[-\epsilon,\epsilon]$ projects the perturbation back into the $L_\infty$ ball; the outer clipping again enforces $[0,1]$. Standalone evaluation crossed all three budgets with $T\in\{10,20,30\}$ and used $\alpha=2.5\epsilon/T$. The before/after comparison fixed $T=20$. Each PGD result used one random start; the attack code did not reset a seed, so separate evaluations can differ slightly.
+
+\subsection{Adversarial Fine-Tuning}
+Adversarial fine-tuning initialized the epoch-150 clean classifier and updated the same end-to-end trainable components for 30 additional epochs. Every clean training batch was replaced by a PGD-10 batch with $\epsilon=0.005$, $\alpha=0.00125$, random initialization, projection to the $L_\infty$ ball, and $[0,1]$ clipping. Clean and adversarial examples were not mixed. The loss remained unweighted true-label cross-entropy, AdamW used a learning rate of $10^{-5}$ and weight decay of $10^{-4}$, and the batch size was 16. This procedure approximated the robust objective
+\begin{equation}
+\min_\theta \; \mathbb{E}_{(\vect{x},y)}
+\left[\max_{\|\vect{\delta}\|_\infty\leq\epsilon}
+\mathcal{L}(f_\theta(\operatorname{clip}_{[0,1]}(\vect{x}+\vect{\delta})),y)\right],
+\label{eq:minmax}
+\end{equation}
+where $\vect{\delta}$ is the adversarial perturbation and PGD-10 approximates the inner maximization over all permitted perturbations \cite{madry2018pgd}. The lower learning rate was selected to make gradual updates to an already trained classifier. The lower weight decay limited additional parameter shrinkage during adaptation, and 30 epochs provided time to learn from the adversarial examples. These choices were motivations for the configuration rather than independently validated optima.
+
+\subsection{Evaluation Metrics}
+Overall accuracy (OA) is the fraction of correctly classified test samples. Average accuracy (AA) is the unweighted mean of the 16 class-specific accuracies, and Cohen's kappa measures agreement beyond the agreement expected from the empirical class frequencies. Attack success rate (ASR) is the fraction of samples that were initially classified correctly but became incorrect after an attack. Expected calibration error (ECE) partitions predictions by confidence and averages the absolute confidence--accuracy gap across bins. ECE was used only as a diagnostic; no calibration procedure was applied. Perturbation summaries also included $L_2$, $L_\infty$, and mean spectral-angle distortion.
+
+\section{Results}
+\subsection{Downstream Classification}
+The clean fine-tuned classifier achieved 96.21\% OA, 90.45\% AA, and a kappa of 0.9568 (Table~\ref{tab:clean}). Performance varied by class: Oats had only 18 test samples and 2 training samples and reached 16.67\%, while 11 classes exceeded 95\%. The ECE was 0.0173, although a single aggregate value does not characterize calibration across classes or repeated runs.
+
+\begin{table}[t]
+\caption{Clean Indian Pines Performance}
+\label{tab:clean}
+\centering
+\begin{tabular}{lrr}
+\toprule
+Metric & Clean fine-tuned & Adv. fine-tuned\\
+\midrule
+OA (\%) & 96.2139 & 96.5502\\
+AA (\%) & 90.4450 & 90.8776\\
+Kappa & 0.9568 & 0.9606\\
+ECE & 0.0173 & 0.0110\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The original HyperSL paper reported Indian Pines OA/AA/kappa of 98.48\%/98.70\%/98.27\% over repeated experiments \cite{kong2025hypersl}. Table~\ref{tab:papercompare} compares the principal settings. Although the patch size, sample counts, optimizer, and training schedule were aligned, the present study used one seed, full-scene normalization, and one random split, whereas the paper reported aggregate performance over repeated experiments. The two results therefore use related but not identical evaluation evidence, and the observed accuracy difference cannot be assigned to a single factor.
+
+\begin{table}[t]
+\caption{Indian Pines Protocol Comparison}
+\label{tab:papercompare}
+\centering
+\begin{tabular}{lcc}
+\toprule
+Setting & HyperSL paper & This project\\
+\midrule
+Patch & $5\times5$ & $5\times5$\\
+Train/test & 1,031/9,218 & 1,031/9,218\\
+Epochs & 150 & 150\\
+Optimizer & AdamW & AdamW\\
+Learning rate & $10^{-4}$ & $10^{-4}$\\
+Weight decay & 0.05 & 0.05\\
+Reporting & repeated runs & one seed-42 run\\
+OA/AA (\%) & 98.48/98.70 & 96.21/90.45\\
+Kappa (\%) & 98.27 & 95.68\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Gaussian Noise Sensitivity}
+Table~\ref{tab:noise} and Fig.~\ref{fig:noise} show little degradation at small standard deviations followed by a sharp transition. Perturbations through $\sigma=0.01$ changed OA by at most 0.51 percentage points. OA then fell to 54.88\% at $\sigma=0.05$ and 29.18\% at $\sigma=0.1$, with corresponding decreases in AA and kappa. Because Gaussian samples are unbounded before clipping, the observed $L_\infty$ maximum exceeds $\sigma$; for example, its mean batch value was 0.0385 at $\sigma=0.01$.
+
+\begin{table}[t]
+\caption{Gaussian Corruption of the Clean Fine-Tuned Model}
+\label{tab:noise}
+\centering
+\begin{tabular}{rrrrr}
+\toprule
+$\sigma$ & OA (\%) & AA (\%) & Kappa & $L_\infty$\\
+\midrule
+0 & 96.21 & 90.45 & .9568 & 0\\
+.001 & 96.20 & 90.79 & .9567 & .00385\\
+.005 & 96.24 & 90.80 & .9571 & .01925\\
+.010 & 95.70 & 90.36 & .9510 & .03849\\
+.050 & 54.88 & 46.84 & .4791 & .19163\\
+.100 & 29.18 & 18.07 & .1920 & .37852\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{gaussian_noise.pdf}
+  \caption{OA under independent additive Gaussian corruption in normalized spectral-intensity space. The horizontal axis is logarithmic and includes only nonzero noise levels; clean results appear in Table~\ref{tab:clean}.}
+  \label{fig:noise}
+\end{figure}
+
+The adversarially fine-tuned model achieved 96.54, 96.49, 96.33, 70.21, and 26.86\% OA at the five nonzero levels. At $\sigma=0.05$, its OA exceeded the clean fine-tuned model by 15.33 percentage points. At $\sigma=0.1$, however, it was 2.32 points lower. Adversarial fine-tuning may have reduced sensitivity to some input variations, but Gaussian corruption was not part of the training objective and the mechanism was not isolated.
+
+\subsection{Adversarial Attack Vulnerability}
+FGSM and PGD exposed substantial local sensitivity at every tested $L_\infty$ budget (Table~\ref{tab:attack}, Fig.~\ref{fig:attack}). FGSM at $\epsilon=0.005$ reduced OA to 34.66\% with ASR 63.98\%. PGD-30 at the same budget reduced OA to 21.05\% with ASR 78.13\%. At $\epsilon=0.01$, PGD-30 reached 5.36\% OA and ASR 94.43\%. Increasing PGD from 10 to 30 iterations produced small but consistent additional reductions, which the grouped bars make visible without changing the common 0--100\% accuracy scale.
+
+\begin{table}[t]
+\caption{Standalone Adversarial Results}
+\label{tab:attack}
+\centering
+\scriptsize
+\begin{tabular}{lrrr}
+\toprule
+Attack & $\epsilon$ & Robust OA (\%) & ASR (\%)\\
+\midrule
+FGSM & .001 & 86.22 & 10.38\\
+FGSM & .005 & 34.66 & 63.98\\
+FGSM & .010 & 18.11 & 81.18\\
+PGD-10 & .001 & 85.53 & 11.11\\
+PGD-10 & .005 & 21.64 & 77.51\\
+PGD-10 & .010 & 6.10 & 93.66\\
+PGD-20 & .001 & 85.45 & 11.19\\
+PGD-20 & .005 & 21.15 & 78.01\\
+PGD-20 & .010 & 5.55 & 94.23\\
+PGD-30 & .001 & 85.46 & 11.17\\
+PGD-30 & .005 & 21.05 & 78.13\\
+PGD-30 & .010 & 5.36 & 94.43\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.96\textwidth]{baseline_attacks.pdf}
+  \caption{Adversarial vulnerability of the clean fine-tuned classifier. (a) FGSM results. (b) Grouped PGD-10, PGD-20, and PGD-30 results. Each PGD configuration used $\alpha=2.5\epsilon/T$ and one random start. Values above bars are robust OA percentages.}
+  \label{fig:attack}
+\end{figure*}
+
+\subsection{Effect of Adversarial Fine-Tuning}
+The matched comparison used the same data pipeline and PGD-20 procedure for both checkpoints. Clean OA increased from 96.21\% to 96.55\%, an observed change of 0.34 percentage points. Robust OA improved for every matched FGSM and PGD-20 configuration (Table~\ref{tab:defense}, Fig.~\ref{fig:defense}). At $\epsilon=0.005$, FGSM OA increased from 34.66\% to 76.29\%, and PGD-20 OA increased from 21.28\% to 72.27\%. The corresponding ASRs declined from 63.98\% to 20.99\% and from 77.88\% to 25.15\%, respectively.
+
+\begin{table}[t]
+\caption{Matched Before/After Robust OA (\%)}
+\label{tab:defense}
+\centering
+\begin{tabular}{lrrr}
+\toprule
+Evaluation & $\epsilon$ & Before & After\\
+\midrule
+FGSM & .001 & 86.22 & 94.40\\
+FGSM & .005 & 34.66 & 76.29\\
+FGSM & .010 & 18.11 & 42.30\\
+PGD-20 & .001 & 85.47 & 94.37\\
+PGD-20 & .005 & 21.28 & 72.27\\
+PGD-20 & .010 & 5.47 & 26.08\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{pgd20_waterfall.pdf}
+  \caption{Representative PGD-20 result at $\epsilon=0.005$. The attack reduced OA by 74.93 percentage points; adversarial fine-tuning recovered 50.99 points, producing 72.27\% robust OA.}
+  \label{fig:waterfall}
+\end{figure}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.90\textwidth]{defense_comparison.pdf}
+  \caption{Matched robustness before and after PGD-10 adversarial fine-tuning. Separate panels show FGSM and PGD-20 at each perturbation budget. PGD evaluation used one random start. Values above bars are robust OA percentages.}
+  \label{fig:defense}
+\end{figure*}
+
+Classwise clean effects were nonuniform. Class 3 rose from 87.55\% to 99.73\% and class 15 from 83.29\% to 89.91\%, whereas class 2 fell from 99.30\% to 91.75\% and class 1 from 80.49\% to 75.61\%. Class 9 remained at 16.67\%. This variability, together with severe class imbalance, explains why AA changed less than some individual-class accuracies.
+
+\section{Discussion}
+\subsection{Gaussian Noise Sensitivity}
+The clean classifier remained accurate under small independent perturbations but degraded rapidly once the normalized Gaussian standard deviation reached 0.05. This transition suggests that the downstream decision function tolerates modest local variation yet loses discriminative structure when corruption becomes large relative to the normalized spectral differences. The experiment does not model the signal-dependent, wavelength-dependent, or structured effects of a physical sensor, so the result characterizes sensitivity in normalized input space rather than AVIRIS measurement performance.
+
+Adversarial fine-tuning produced a secondary change in this response. At $\sigma=0.05$, OA increased from 54.88\% to 70.21\%, although Gaussian augmentation was absent from the training objective. At $\sigma=0.1$, OA instead decreased from 29.18\% to 26.86\%. Adversarial adaptation may have reduced sensitivity to some input variations, but the experiment did not establish the mechanism and does not show that adversarial training guarantees Gaussian-noise robustness.
+
+\subsection{Adversarial Vulnerability and Fine-Tuning}
+FGSM and PGD revealed that high clean accuracy did not imply a locally stable decision boundary. At $\epsilon=0.005$, the PGD-20 attack lowered OA from 96.21\% to 21.28\%. PGD-10 adversarial fine-tuning recovered 50.99 percentage points under the matched evaluation and raised robust OA to 72.27\% (Fig.~\ref{fig:waterfall}). The improvement also transferred to FGSM and to the other evaluated budgets, indicating that training against iterative perturbations changed the local loss landscape beyond a single attack configuration.
+
+Clean OA increased slightly from 96.21\% to 96.55\%. Additional optimization and the regularizing effect of adversarial examples could both have contributed, but the design cannot separate them because it lacks a clean-only 30-epoch continuation. Robustness also remained incomplete: at $\epsilon=0.01$, the adversarially fine-tuned model achieved 42.30\% under FGSM and 26.08\% under PGD-20. The defense therefore improved the evaluated threat model substantially without making the classifier invariant to larger permitted perturbations.
+
+\subsection{Critical Analysis and Limitations of HyperSL}
+HyperSL makes a significant contribution to heterogeneous spectral representation learning by combining multiscale tokenization, physical wavelength coordinates, and large-scale masked pretraining. The following limitations concern the scope of its robustness evidence rather than the value of that contribution.
+
+First, the original study reported strong reconstruction, classification, clustering, and change-detection results, but it did not include dedicated Gaussian-corruption sweeps or gradient-based adversarial evaluation \cite{kong2025hypersl}. Cross-sensor transfer and stability with limited labels do not directly determine local input robustness. The present attacks demonstrate vulnerability of the complete downstream classifier, including its spatial head; they do not assign the vulnerability uniquely to the pretrained encoder.
+
+Second, masked spectral reconstruction encourages the encoder to infer missing spectral content, but it does not explicitly minimize worst-case classification loss within a bounded neighborhood. The robust objective in Eq.~\eqref{eq:minmax} adds that requirement during downstream adaptation. The improvement after PGD fine-tuning is consistent with this difference in objectives, although it does not imply that masked reconstruction itself caused the original vulnerability.
+
+Third, central-wavelength encoding provides a practical coordinate system for spectra from different instruments, but a band center does not fully describe spectral bandwidth, spectral response functions, radiometric uncertainty, or wavelength-dependent noise. These properties can affect how sensors measure the same material. This is a theoretical consideration for cross-sensor transfer; the single AVIRIS dataset used here does not demonstrate a failure of HyperSL under changing sensor response.
+
+\subsection{Limitations of the Present Study and Future Work}
+The experiments used one dataset and one training seed, so they provide no estimate of run-to-run variance. Random-pixel splitting and $5\times5$ neighborhoods permit spatial overlap between training and test patches, which can produce optimistic within-scene performance for spectral--spatial classifiers \cite{liang2017sampling}. Full-scene per-band normalization also allowed test and background pixels to influence scaling. Consequently, the reported OA describes this random-pixel protocol rather than spatially independent geographic transfer.
+
+The Gaussian experiment used independent synthetic perturbations after normalization and omitted signal dependence, wavelength dependence, stripes, and spatial correlation. The adversarial evaluation was limited to untargeted true-label $L_\infty$ FGSM and single-start PGD at three budgets. It did not evaluate multiple restarts, other norms, targeted attacks, transfer attacks, or physical realizability. Because the encoder and downstream head were fine-tuned and attacked jointly, the design cannot isolate the contribution of individual components or determine why clean OA increased after adversarial fine-tuning.
+
+Future work should repeat classification and robustness evaluation over multiple random seeds and report means and standard deviations, enabling a more representative comparison with the repeated experiments in the original HyperSL study. Spatially separated sampling, additional sensors and datasets, sensor-informed corruption, and stronger multi-restart attacks would test whether the observed trends generalize beyond the present configuration.
+
+\section{Conclusion}
+The pretrained HyperSL encoder was successfully adapted to Indian Pines classification, reaching 96.21\% OA, 90.45\% AA, and a kappa of 0.9568. Gaussian testing showed little degradation through $\sigma=0.01$ followed by substantial loss at larger normalized standard deviations. FGSM and PGD exposed a separate adversarial vulnerability, with PGD-30 reducing OA to 21.05\% at $\epsilon=0.005$. PGD-based adversarial fine-tuning improved matched PGD-20 OA from 21.28\% to 72.27\% while preserving clean classification performance. These results show that strong downstream transfer and adversarial robustness are distinct properties, and that attack-aligned adaptation can substantially improve the latter. Evaluation across multiple seeds, datasets, spatially separated splits, and broader threat models is needed to determine the generality of these findings.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

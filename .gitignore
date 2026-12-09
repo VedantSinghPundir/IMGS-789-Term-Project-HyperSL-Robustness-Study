@@ -1,0 +1,78 @@
+# Python caches and compiled files
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Virtual environments and local environment files
+.venv/
+venv/
+env/
+ENV/
+.env
+.env.*
+
+# Editors and operating-system artifacts
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Hugging Face and model-download caches
+**/.cache/huggingface/
+**/.cache/huggingface/**
+
+# Model checkpoints and large tensor artifacts.
+# Final hashes and expected paths are documented in README.md and
+# checkpoints/README.md; publish separately via an approved artifact channel.
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+
+# Raw third-party datasets pending redistribution/licensing verification.
+# Preserve acquisition documentation and the approved compact split metadata.
+data/*.mat
+data/Calibration_Information_for_220_Channel_Data_Band_Set.txt
+data/Botswana*
+data/Salinas*
+data/salinas*
+data/indian_pines_split_seed42.npz
+data/indian_pines_split_spatial_seed42.npz
+!data/README.md
+!data/indian_pines_split_v2_seed42.npz
+
+# Copied upstream HyperSL implementation. Redistribution permission remains
+# unresolved; vendor/README.md documents attribution and expected placement.
+vendor/hypersl/
+!vendor/README.md
+
+# Verbose original logs and machine-specific console metadata.
+logs/
+*.log
+
+# Preliminary generated prediction artifact.
+results/baseline/clean_predictions.npz
+
+# Duplicate, obsolete, or unsupported development scripts. They remain in the
+# completed local archive but are not part of the academic public code path.
+src/train_old.py
+experiments/*_old.py
+experiments/*_old_p.py
+experiments/*_old_version.py
+experiments/02b_band_dependent_noise.py
+experiments/04b_noise_augmented_finetune.py
+
+# Temporary files and local scratch outputs
+*.tmp
+*.temp
+*.bak
+*.orig
