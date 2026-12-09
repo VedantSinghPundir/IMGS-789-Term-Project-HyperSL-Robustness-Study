@@ -162,9 +162,18 @@ Raw datasets, model weights, and the copied upstream HyperSL implementation are 
 
 ### Indian Pines files
 
-Download the corrected Indian Pines cube and ground truth from the public **Hyperspectral Remote Sensing Scenes** collection:
+The original **Hyperspectral Remote Sensing Scenes** server currently rejects these downloads. Download the same EHU Indian Pines files from the verified mirror:
 
-- <https://www.ehu.eus/ccwintco/index.php/Hyperspectral_Remote_Sensing_Scenes>
+- corrected cube: <https://huggingface.co/datasets/danaroth/indian_pines/resolve/main/Indian_pines_corrected.mat?download=true>
+- ground truth: <https://huggingface.co/datasets/danaroth/indian_pines/resolve/main/Indian_pines_gt.mat?download=true>
+- mirror record and original-source attribution: <https://huggingface.co/datasets/danaroth/indian_pines>
+
+Expected SHA-256 hashes:
+
+```text
+Indian_pines_corrected.mat  ec2f8808710919d566f70f0d4aa885aae1ddfd42b734aba71c5e12ca65450939
+Indian_pines_gt.mat         65c4687a8ab04f6da4789799bc3bc4f6e88bccac3ed6a2e6ae367e5e6b9e429c
+```
 
 Place the files at exactly:
 
